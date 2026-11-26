@@ -45,6 +45,19 @@ test.describe("m3e-button", () => {
     await expect(button).toHaveAttribute("aria-pressed", "false");
   });
 
+  test("uses aria-checked instead of aria-pressed when its role is radio", async ({ page, render }) => {
+    await render('<m3e-button role="radio" toggle>Option</m3e-button>');
+    const button = page.getByRole("radio", { name: "Option" });
+
+    await expect(button).toHaveAttribute("aria-checked", "false");
+    await expect(button).not.toHaveAttribute("aria-pressed");
+
+    await button.click();
+
+    await expect(button).toHaveAttribute("aria-checked", "true");
+    await expect(button).not.toHaveAttribute("aria-pressed");
+  });
+
   test("keeps its selected state when beforeinput is canceled", async ({ page, render }) => {
     await render(`<m3e-button toggle>Bold</m3e-button>`);
     const button = page.getByRole("button", { name: "Bold" });
@@ -131,6 +144,22 @@ test.describe("m3e-button", () => {
     await expect
       .poll(() => page.evaluate(() => (window as unknown as { submitted: unknown }).submitted))
       .toEqual({ submitter: "m3e-button", values: [["action", "save"]] });
+  });
+
+  test("allows a narrow button to keep a centered 48px touch target", async ({ page, render }) => {
+    await render('<m3e-button id="target" style="width: 24px;">A</m3e-button>');
+    const button = page.locator("#target");
+    const hitArea = await button.evaluate((el) => {
+      const touch = el.shadowRoot!.querySelector(".touch")!;
+      const host = el.getBoundingClientRect();
+      const target = touch.getBoundingClientRect();
+      const centerOffset = Math.abs((target.left + target.right) / 2 - (host.left + host.right) / 2);
+      return { hostWidth: host.width, targetWidth: target.width, centerOffset };
+    });
+
+    expect(hitArea.hostWidth).toBe(24);
+    expect(hitArea.targetWidth).toBe(48);
+    expect(hitArea.centerOffset).toBeLessThan(0.5);
   });
 
   test("exposes link buttons as links", async ({ page, render }) => {

@@ -43,8 +43,10 @@ export const ButtonStyle: CSSResultGroup = css`
   .touch {
     position: absolute;
     height: 48px;
-    left: 0;
-    right: 0;
+    width: max(48px, 100%);
+    inset-inline-start: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
   }
   :host(:is(:state(--pressed), :--pressed)) .base,
   :host(:is(:state(--resting), :--resting)) .base {

@@ -7,3 +7,6 @@ dist/
 # Test outputs
 test-results/
 playwright-report/
+
+# Local-only notes copied from the legacy workspace
+notes/

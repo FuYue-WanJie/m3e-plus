@@ -48,11 +48,16 @@ test.describe("m3e-button-group", () => {
 
     await week.click();
     await expect(week).toHaveAttribute("selected", "");
+    await expect(week).toHaveAttribute("aria-checked", "true");
+    await expect(week).not.toHaveAttribute("aria-pressed");
     await expect(day).not.toHaveAttribute("selected");
+    await expect(day).toHaveAttribute("aria-checked", "false");
 
     await month.click();
     await expect(month).toHaveAttribute("selected", "");
+    await expect(month).toHaveAttribute("aria-checked", "true");
     await expect(week).not.toHaveAttribute("selected");
+    await expect(week).toHaveAttribute("aria-checked", "false");
   });
 
   test("allows multiple toggle buttons to be selected when multi is set", async ({ page, render }) => {
