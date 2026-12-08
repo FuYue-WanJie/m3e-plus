@@ -1,5 +1,5 @@
 import { LitElement, html, css, PropertyValues } from "lit";
-import { property, query } from "lit/decorators.js";
+import { property } from "lit/decorators.js";
 
 import {
   AttachInternals,
@@ -152,12 +152,6 @@ export class M3eLoadingIndicatorElement extends ReconnectedCallback(Role(AttachI
     }
   `;
 
-  /** @private */
-  @query(".container") private readonly _container?: HTMLElement;
-
-  /** The morphing inner shape. @private */
-  @query(".active-indicator") private readonly _indicator?: HTMLElement;
-
   /**
    * Per-frame morph sequence that replaces the old CSS `rotate-inner` keyframes: it interpolates the
    * actual shape polygons (a true shape morph) and drives the inner rotation.
@@ -186,20 +180,24 @@ export class M3eLoadingIndicatorElement extends ReconnectedCallback(Role(AttachI
     this.#applyVariant();
     this.ariaValueMin = this.ariaValueMin || "0";
     this.ariaValueMax = this.ariaValueMax || "100";
+    this.#syncMorphAnimation();
   }
 
   /** @inheritdoc */
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.#stopMorph();
-    this._container?.classList.toggle("animate", false);
-    this._container?.classList.toggle("pull", false);
+    const container = this.shadowRoot?.querySelector<HTMLElement>(".container");
+    container?.style.removeProperty("--_pull-rotation");
+    container?.querySelector<HTMLElement>(".active-indicator-wrapper")?.style.removeProperty("transform");
+    container?.classList.toggle("animate", false);
+    container?.classList.toggle("pull", false);
   }
 
   /** @inheritdoc */
   override reconnectedCallback(): void {
     super.reconnectedCallback();
-    this.#applyPullProgress();
+    this.#syncMorphAnimation();
   }
 
   /** @inheritdoc */
@@ -210,20 +208,20 @@ export class M3eLoadingIndicatorElement extends ReconnectedCallback(Role(AttachI
       this.#applyVariant();
     }
     if (_changedProperties.has("pullProgress")) {
-      this.#applyPullProgress();
+      this.#syncMorphAnimation();
     }
   }
 
   /** @inheritdoc */
   protected override firstUpdated(_changedProperties: PropertyValues): void {
     super.firstUpdated(_changedProperties);
-    this.#applyPullProgress();
+    this.#syncMorphAnimation();
   }
 
   /** @inheritdoc */
   override render() {
     return html`<div class="container" aria-hidden="true">
-      <div class="active-indicator-wrapper">
+      <div class="active-indicator-wrapper" style="transform: rotate(${this.pullProgress !== null && !Number.isNaN(this.pullProgress) ? -180 * Math.min(1, Math.max(0, this.pullProgress)) : 0}deg)">
         <div class="active-indicator"></div>
       </div>
     </div>`;
@@ -238,22 +236,27 @@ export class M3eLoadingIndicatorElement extends ReconnectedCallback(Role(AttachI
   }
 
   /** @private */
-  #applyPullProgress(): void {
+  /** Keep the declarative pull/animate state and JS morph lifecycle synchronized after connect/update. */
+  #syncMorphAnimation(): void {
     const pullProgress = this.pullProgress;
     const pulling = pullProgress !== null && !Number.isNaN(pullProgress);
 
-    this._container?.classList.toggle("pull", pulling);
-    this._container?.classList.toggle("animate", !pulling);
+    const container = this.shadowRoot?.querySelector<HTMLElement>(".container");
+    const indicator = this.shadowRoot?.querySelector<HTMLElement>(".active-indicator");
+    container?.classList.toggle("pull", pulling);
+    container?.classList.toggle("animate", !pulling);
 
     // The moving (indeterminate) state is driven by the JS shape-morph engine; the pull state is a
     // determinate morph driven by the progress value.
     if (pulling) {
+      container?.style.removeProperty("--_pull-rotation");
+      container?.querySelector<HTMLElement>(".active-indicator-wrapper")?.style.removeProperty("transform");
       this.#stopMorph();
       const progress = Number.isFinite(pullProgress) ? Math.min(1, Math.max(0, pullProgress)) : 0;
       // AndroidX: rotation = -progress * 180 (counterclockwise).
-      this._container?.style.setProperty("--_pull-rotation", `${-180 * progress}deg`);
+      container?.style.setProperty("--_pull-rotation", `${-180 * progress}deg`);
       const [circle, burst] = getDeterminateShapes();
-      this._indicator?.style.setProperty("clip-path", polygonToClipPath(morphPolygon(circle, burst, progress)));
+      indicator?.style.setProperty("clip-path", polygonToClipPath(morphPolygon(circle, burst, progress)));
     } else {
       this.#startMorph();
     }
@@ -281,8 +284,8 @@ export class M3eLoadingIndicatorElement extends ReconnectedCallback(Role(AttachI
       globalRotationMs: 4666,
       loop: true,
       onFrame: (clipPath, rotation) => {
-        const el = this._indicator;
-        if (!el) return;
+        const el = this.shadowRoot?.querySelector<HTMLElement>(".active-indicator");
+        if (!el || !this.isConnected || this.pullProgress !== null) return;
         el.style.clipPath = clipPath;
         el.style.transform = `rotate(${rotation}deg)`;
       },
@@ -293,10 +296,10 @@ export class M3eLoadingIndicatorElement extends ReconnectedCallback(Role(AttachI
   /** Stops the morph cycle. @private */
   #stopMorph(): void {
     this.#morph?.stop();
-    // Drop the last frame's inline shape / rotation so the stylesheet's resting shape (and, while
-    // pulling, the wrapper's pull rotation alone) applies again.
-    this._indicator?.style.removeProperty("clip-path");
-    this._indicator?.style.removeProperty("transform");
+    // Drop the last frame's inline shape / rotation so the stylesheet's resting shape applies again.
+    const indicator = this.shadowRoot?.querySelector<HTMLElement>(".active-indicator");
+    indicator?.style.removeProperty("clip-path");
+    indicator?.style.removeProperty("transform");
   }
 }
 

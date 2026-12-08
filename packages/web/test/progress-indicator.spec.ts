@@ -72,6 +72,22 @@ test.describe("m3e-linear-progress-indicator modes", () => {
     await expect(indicator).toHaveAttribute("aria-valuenow", "40");
   });
 
+  test("keeps aria-valuenow absent when value changes in indeterminate and query modes", async ({ page, render }) => {
+    await render(`
+      <m3e-linear-progress-indicator aria-label="Indeterminate" value="40" mode="indeterminate"></m3e-linear-progress-indicator>
+      <m3e-linear-progress-indicator aria-label="Query" value="40" mode="query"></m3e-linear-progress-indicator>
+    `);
+    const indeterminate = page.getByRole("progressbar", { name: "Indeterminate" });
+    const query = page.getByRole("progressbar", { name: "Query" });
+
+    await page.locator("m3e-linear-progress-indicator").evaluateAll((elements) => {
+      elements.forEach((element) => element.setAttribute("value", "75"));
+    });
+
+    await expect(indeterminate).not.toHaveAttribute("aria-valuenow");
+    await expect(query).not.toHaveAttribute("aria-valuenow");
+  });
+
   test("keeps aria-valuenow in buffer mode", async ({ page, render }) => {
     await render(`<m3e-linear-progress-indicator aria-label="Progress" value="30" buffer-value="60" mode="buffer">
       </m3e-linear-progress-indicator>`);
@@ -93,6 +109,15 @@ test.describe("m3e-circular-progress-indicator indeterminate", () => {
       </m3e-circular-progress-indicator>`);
 
     await expect(page.getByRole("progressbar", { name: "Progress" })).not.toHaveAttribute("aria-valuenow");
+  });
+
+  test("keeps aria-valuenow absent when value changes while circular indicator is indeterminate", async ({ page, render }) => {
+    await render(`<m3e-circular-progress-indicator aria-label="Progress" value="40" indeterminate></m3e-circular-progress-indicator>`);
+    const indicator = page.getByRole("progressbar", { name: "Progress" });
+
+    await page.locator("m3e-circular-progress-indicator").evaluate((element) => element.setAttribute("value", "75"));
+
+    await expect(indicator).not.toHaveAttribute("aria-valuenow");
   });
 
   test("restores aria-valuenow when indeterminate is removed", async ({ page, render }) => {

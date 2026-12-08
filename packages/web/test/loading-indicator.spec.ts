@@ -35,18 +35,25 @@ test.describe("m3e-loading-indicator", () => {
     await expect(indicator).toHaveCSS("width", "30px");
   });
 
-  test("animates while indeterminate and stops while a pull is in progress", async ({ page, render }) => {
+  test("morphs while indeterminate, follows pull progress without transition, and resumes afterward", async ({ page, render }) => {
     await render(`<m3e-loading-indicator></m3e-loading-indicator>`);
     const indicator = page.locator("m3e-loading-indicator");
-    const animations = () => indicator.evaluate((element) => element.shadowRoot!.getAnimations().length);
+    const shape = () => indicator.evaluate((element) => getComputedStyle(element.shadowRoot!.querySelector(".active-indicator")!).clipPath);
 
-    await expect.poll(animations).toBeGreaterThan(0);
+    const initialShape = await shape();
+    await expect.poll(shape).not.toBe(initialShape);
 
     await indicator.evaluate((element) => element.setAttribute("pull-progress", "0.5"));
-    await expect.poll(animations).toBe(0);
+    const pullState = await indicator.evaluate((element) => {
+      const wrapper = element.shadowRoot!.querySelector(".active-indicator-wrapper") as HTMLElement;
+      return { transform: getComputedStyle(wrapper).transform, transition: getComputedStyle(wrapper).transitionProperty };
+    });
+    expect(pullState.transform).toMatch(/^matrix\(0, -1, 1, 0,/);
+    expect(pullState.transition).not.toContain("transform");
 
     await indicator.evaluate((element) => element.removeAttribute("pull-progress"));
-    await expect.poll(animations).toBeGreaterThan(0);
+    const resumedShape = await shape();
+    await expect.poll(shape).not.toBe(resumedShape);
   });
 
   test("does not animate when initially pulled", async ({ page, render }) => {
@@ -60,13 +67,14 @@ test.describe("m3e-loading-indicator", () => {
     await render(`<m3e-loading-indicator></m3e-loading-indicator>`);
     const indicator = page.locator("m3e-loading-indicator");
 
+    const beforeReconnect = await indicator.evaluate((element) => getComputedStyle(element.shadowRoot!.querySelector(".active-indicator")!).clipPath);
     await indicator.evaluate((element) => {
       const parent = element.parentElement!;
       element.remove();
       parent.append(element);
     });
     await expect
-      .poll(() => indicator.evaluate((element) => element.shadowRoot!.getAnimations().length))
-      .toBeGreaterThan(0);
+      .poll(() => indicator.evaluate((element) => getComputedStyle(element.shadowRoot!.querySelector(".active-indicator")!).clipPath))
+      .not.toBe(beforeReconnect);
   });
 });

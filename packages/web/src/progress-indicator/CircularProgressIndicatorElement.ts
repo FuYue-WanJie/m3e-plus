@@ -187,9 +187,18 @@ export class M3eCircularProgressIndicatorElement extends ProgressElementIndicato
   /** @private */ readonly #resizeController = new ResizeController(this, {
     skipInitial: true,
     target: null,
-    callback: () => {
-      this.#updateDiameterAndStroke();
-      this.#updateAmplitudeAndWavelength();
+    callback: (entries) => {
+      for (const entry of entries) {
+        const width = Math.round(entry.contentRect.width);
+        const height = Math.round(entry.contentRect.height);
+        if (entry.target.classList.contains("diameter-and-stroke")) {
+          if (width >= 0) this.#diameter = width;
+          if (height >= 0) this.#strokeWidth = height;
+        } else if (entry.target.classList.contains("amplitude-and-wavelength")) {
+          if (width >= 0) this.#amplitude = width;
+          if (height >= 0) this.#wavelength = height;
+        }
+      }
       queueMicrotask(() => this.requestUpdate());
     },
   });
@@ -218,7 +227,7 @@ export class M3eCircularProgressIndicatorElement extends ProgressElementIndicato
   protected override update(changedProperties: PropertyValues<this>): void {
     super.update(changedProperties);
 
-    if (changedProperties.has("indeterminate")) {
+    if (changedProperties.has("indeterminate") || (changedProperties.has("value") && this.indeterminate)) {
       this.ariaValueNow = this.indeterminate ? null : `${this.value}`;
     }
   }
@@ -398,8 +407,11 @@ export class M3eCircularProgressIndicatorElement extends ProgressElementIndicato
   #updateDiameterAndStroke(): void {
     const element = this.shadowRoot?.querySelector<HTMLElement>(".diameter-and-stroke");
     if (element) {
-      this.#diameter = element.clientWidth;
-      this.#strokeWidth = element.clientHeight;
+      const diameter = element.clientWidth;
+      const strokeWidth = element.clientHeight;
+      // display:none ancestors yield zero-sized measurements; preserve the last valid geometry.
+      if (diameter > 0) this.#diameter = diameter;
+      if (strokeWidth > 0) this.#strokeWidth = strokeWidth;
     }
   }
 
@@ -407,8 +419,10 @@ export class M3eCircularProgressIndicatorElement extends ProgressElementIndicato
   #updateAmplitudeAndWavelength(): void {
     const element = this.shadowRoot?.querySelector<HTMLElement>(".amplitude-and-wavelength");
     if (element) {
-      this.#amplitude = element.clientWidth;
-      this.#wavelength = element.clientHeight;
+      const amplitude = element.clientWidth;
+      const wavelength = element.clientHeight;
+      if (amplitude > 0) this.#amplitude = amplitude;
+      if (wavelength > 0) this.#wavelength = wavelength;
     }
   }
 

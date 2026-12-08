@@ -7,3 +7,9 @@ dist/
 # Test outputs
 test-results/
 playwright-report/
+
+# Local-only notes and screenshots
+notes/
+button-a11y.png
+progress-loading-wavy.png
+progress-loading-morph.png

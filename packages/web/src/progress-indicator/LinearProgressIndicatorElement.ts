@@ -372,6 +372,8 @@ export class M3eLinearProgressIndicatorElement extends SupportsDirectionality(Pr
   ];
 
   /** @private */ #strokeWidth = 0;
+  /** @private cached progress width, updated by ResizeObserver rather than read per animation frame. */
+  #width = 0;
   /** @private */ #amplitude = 0;
   /** @private */ #wavelength = 0;
 
@@ -400,7 +402,13 @@ export class M3eLinearProgressIndicatorElement extends SupportsDirectionality(Pr
   /** @private */ readonly #resizeController = new ResizeController(this, {
     skipInitial: true,
     target: null,
-    callback: () => {
+    callback: (entries) => {
+      for (const entry of entries) {
+        if (entry.target.classList.contains("stroke")) {
+          const width = Math.round(entry.contentRect.width);
+          if (width > 0) this.#width = width;
+        }
+      }
       this.#updateStroke();
       this.#updateAmplitudeAndWavelength();
       queueMicrotask(() => {
@@ -495,7 +503,10 @@ export class M3eLinearProgressIndicatorElement extends SupportsDirectionality(Pr
   protected override update(changedProperties: PropertyValues<this>): void {
     super.update(changedProperties);
 
-    if (changedProperties.has("mode")) {
+    if (
+      changedProperties.has("mode") ||
+      (changedProperties.has("value") && (this.mode === "indeterminate" || this.mode === "query"))
+    ) {
       this.ariaValueNow = this.mode === "indeterminate" || this.mode === "query" ? null : `${this.value}`;
     }
   }
@@ -549,8 +560,8 @@ export class M3eLinearProgressIndicatorElement extends SupportsDirectionality(Pr
   #renderFlat(): void {
     const host = this.shadowRoot?.querySelector<HTMLElement>(".progress");
     if (!host || !this.#flatActivePath || !this.#flatTrackPath) return;
-    const width = host.clientWidth;
     const height = this.#strokeWidth || 4;
+    const width = this.#width || host.clientWidth;
     const gap = this.#strokeWidth || 4;
     const stopSize = this.#strokeWidth || 4;
     const round = true;
